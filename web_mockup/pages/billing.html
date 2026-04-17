@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediFlow EHR - Billing Module</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Custom Config for Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        manrope: ['Manrope', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#0AA6B7',
+                        'primary-foreground': '#ffffff',
+                        sidebar: '#0AA6B7',
+                        background: '#F0F9FA',
+                        foreground: '#333333',
+                        muted: '#F7FBFD',
+                        'muted-foreground': '#64748b',
+                    },
+                    borderRadius: {
+                        'xl': '0.75rem',
+                        '2xl': '1rem',
+                        '3xl': '1.5rem',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background-color: rgba(100, 116, 139, 0.2);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background-color: rgba(100, 116, 139, 0.4);
+        }
+        
+        /* Hide/Show logic */
+        .page-section {
+            display: none;
+            animation: fadeIn 0.5s ease-out;
+        }
+        .page-section.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .nav-item.active {
+            background-color: rgba(255, 255, 255, 0.2);
+            font-weight: 700;
+        }
+        .nav-item.active .active-dot {
+            display: block;
+        }
+        .nav-item .active-dot {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-background text-foreground font-sans min-h-screen flex">
+
+    <!-- Sidebar -->
+    <div class="h-screen w-64 bg-sidebar text-white flex flex-col py-6 rounded-r-[40px] shadow-xl fixed left-0 top-0 z-50">
+        <!-- Logo -->
+        <div class="flex flex-col items-center mb-12">
+            <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center mb-2 shadow-md">
+                <div class="w-10 h-10 bg-primary rounded-full flex items-center justify-center">
+                    <span class="text-white font-bold text-xl">M</span>
+                </div>
+            </div>
+            <h1 class="font-manrope font-bold text-lg tracking-wide">MediFlow EHR</h1>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 px-4 space-y-4">
+            <div onclick="navigateTo('billing')" id="nav-billing" class="nav-item flex items-center gap-4 px-4 py-3 rounded-xl cursor-pointer transition-all duration-200 hover:bg-white/10 opacity-90 hover:opacity-100 active">
+                <div class="active-dot w-2 h-2 bg-white rounded-full absolute left-6"></div>
+                <i data-lucide="credit-card" class="w-5 h-5 ml-4"></i>
+                <span class="font-manrope">Billing</span>
+            </div>
+            
+            <div onclick="navigateTo('history')" id="nav-history" class="nav-item flex items-center gap-4 px-4 py-3 rounded-xl cursor-pointer transition-all duration-200 hover:bg-white/10 opacity-90 hover:opacity-100">
+                <div class="active-dot w-2 h-2 bg-white rounded-full absolute left-6"></div>
+                <i data-lucide="history" class="w-5 h-5 ml-4"></i>
+                <span class="font-manrope">Payment History</span>
+            </div>
+
+            <div onclick="navigateTo('search')" id="nav-search" class="nav-item flex items-center gap-4 px-4 py-3 rounded-xl cursor-pointer transition-all duration-200 hover:bg-white/10 opacity-90 hover:opacity-100">
+                <div class="active-dot w-2 h-2 bg-white rounded-full absolute left-6"></div>
+                <i data-lucide="search" class="w-5 h-5 ml-4"></i>
+                <span class="font-manrope">Search Invoice</span>
+            </div>
+        </nav>
+
+        <!-- Bottom Actions -->
+        <div class="px-4 space-y-6 flex flex-col items-center">
+            <div onclick="window.location.href='../index.html'" class="flex items-center gap-4 px-4 py-2 text-white/80 hover:text-white cursor-pointer transition-colors">
+                <i data-lucide="log-out" class="w-5 h-5"></i>
+                <span class="font-manrope font-medium">Logout</span>
+            </div>
+            <button class="rounded-full bg-white/20 hover:bg-white/30 text-white w-10 h-10 flex items-center justify-center transition-colors">
+                <i data-lucide="sun" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 ml-64 p-8 min-h-screen flex flex-col">
+        
+        <!-- Header (Dynamic) -->
+        <header class="flex justify-between items-center mb-10">
+            <div class="flex items-center gap-3 text-primary">
+                <i id="page-icon" data-lucide="banknote" class="w-8 h-8"></i>
+                <h1 id="page-title" class="font-manrope font-bold text-2xl text-foreground">Billing & Payments Management</h1>
+            </div>
+
+            <div class="flex items-center gap-6">
+                <!-- Search Bar -->
+                <div id="search-container" class="relative w-96">
+                    <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"></i>
+                    <input 
+                        type="text" 
+                        id="search-input"
+                        placeholder="Search by patient name or invoice number"
+                        class="w-full pl-10 bg-white border-none shadow-sm h-12 rounded-xl text-base focus:outline-none focus:ring-1 focus:ring-primary/30"
+                    >
+                </div>
+                
+                <!-- Add Invoice Button -->
+                <div id="header-actions" class="flex gap-4">
+                    <button onclick="openInvoiceModal('add')" class="bg-primary hover:bg-[#0891a0] text-white rounded-xl px-6 h-12 font-bold shadow-lg shadow-primary/20 flex items-center transition-colors">
+                        <i data-lucide="plus" class="w-5 h-5 mr-2"></i>
+                        Create Invoice
+                    </button>
+                    <button onclick="printInvoice()" class="bg-white hover:bg-gray-50 text-primary border border-primary/20 rounded-xl px-6 h-12 font-bold shadow-sm flex items-center transition-colors ml-2">
+                        <i data-lucide="printer" class="w-5 h-5 mr-2"></i>
+                        Print Invoice
+                    </button>
+                    <button onclick="generateAccountStatement()" class="bg-white hover:bg-gray-50 text-primary border border-primary/20 rounded-xl px-6 h-12 font-bold shadow-sm flex items-center transition-colors ml-2">
+                        <i data-lucide="file-text" class="w-5 h-5 mr-2"></i>
+                        Statement
+                    </button>
+                </div>
+
+                <!-- Notification Bell -->
+                <div class="relative cursor-pointer group">
+                    <div class="w-10 h-10 bg-white rounded-full shadow-sm flex items-center justify-center group-hover:shadow-md transition-all">
+                        <i data-lucide="bell" class="w-5 h-5 text-primary"></i>
+                    </div>
+                    <div class="absolute top-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- PAGE 1: BILLING (Invoices) -->
+        <div id="page-billing" class="page-section active flex-1">
+            <div class="flex gap-8 h-full">
+                <!-- Table -->
+                <div class="flex-1">
+                    <div class="bg-white shadow-sm rounded-[20px] overflow-hidden h-full flex flex-col">
+                        <div class="overflow-y-auto flex-1">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-[#F0F9FA] sticky top-0 z-10">
+                                    <tr>
+                                        <th class="py-6 pl-8 text-primary font-bold">Invoice ID</th>
+                                        <th class="py-6 text-primary font-bold">Patient Name</th>
+                                        <th class="py-6 text-primary font-bold">Service</th>
+                                        <th class="py-6 text-primary font-bold">Amount</th>
+                                        <th class="py-6 text-primary font-bold">Discount (%)</th>
+                                        <th class="py-6 text-primary font-bold">Payment Status</th>
+                                        <th class="py-6 pr-8 text-primary font-bold">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="invoices-table-body" class="divide-y divide-gray-100">
+                                    <!-- Rows will be injected via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Invoice Modal -->
+        <div id="invoice-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-[100]">
+            <div class="bg-white rounded-[24px] p-8 w-[500px] shadow-2xl transform transition-all scale-100">
+                <h2 id="invoice-modal-title" class="text-2xl font-bold text-gray-800 mb-6 font-manrope">Create New Invoice</h2>
+                <form id="invoice-form" class="space-y-4">
+                    <input type="hidden" id="invoice-id">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Patient Name</label>
+                        <input type="text" id="invoice-patient" required class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Service</label>
+                        <input type="text" id="invoice-service" required class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Amount (SAR)</label>
+                        <input type="number" id="invoice-amount" class="w-full px-4 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20" placeholder="0.00">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Insurance/Discount (%)</label>
+                        <input type="number" id="invoice-discount" class="w-full px-4 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20" placeholder="0">
+                    </div>
+                    <div class="flex gap-4 mt-8">
+                        <button type="button" onclick="closeInvoiceModal()" class="flex-1 py-3 rounded-xl border border-gray-200 text-gray-600 font-bold hover:bg-gray-50 transition-colors">Cancel</button>
+                        <button type="submit" class="flex-1 py-3 rounded-xl bg-primary text-white font-bold hover:bg-[#0891a0] shadow-lg shadow-primary/20 transition-all">Save Invoice</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- PAGE 2: PAYMENT HISTORY -->
+        <div id="page-history" class="page-section flex-1">
+            <div class="flex flex-col h-full gap-8">
+                <!-- Summary Cards -->
+                <div class="grid grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-[24px] shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center text-green-600">
+                            <i data-lucide="trending-up" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500">Total Revenue Today</p>
+                            <p id="total-revenue" class="text-2xl font-bold text-gray-800">0 SAR</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-[24px] shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
+                            <i data-lucide="check-circle" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500">Paid Invoices</p>
+                            <p id="paid-count" class="text-2xl font-bold text-gray-800">0</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-[24px] shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center text-yellow-600">
+                            <i data-lucide="clock" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500">Pending Payments</p>
+                            <p id="pending-count" class="text-2xl font-bold text-gray-800">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- History Table -->
+                <div class="bg-white shadow-sm rounded-[20px] overflow-hidden flex-1 flex flex-col">
+                    <div class="p-6 border-b border-gray-100">
+                        <h3 class="font-bold text-lg text-gray-800">Recent Transactions</h3>
+                    </div>
+                    <div class="overflow-y-auto flex-1">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-gray-50 sticky top-0">
+                                <tr>
+                                    <th class="py-4 pl-8 text-gray-600 font-bold">Date</th>
+                                    <th class="py-4 text-gray-600 font-bold">Invoice ID</th>
+                                    <th class="py-4 text-gray-600 font-bold">Patient</th>
+                                    <th class="py-4 text-gray-600 font-bold">Amount</th>
+                                    <th class="py-4 pr-8 text-gray-600 font-bold">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-table-body" class="divide-y divide-gray-100">
+                                <!-- Rows injected via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 3: SEARCH INVOICE -->
+        <div id="page-search" class="page-section flex-1">
+            <div class="flex flex-col h-full gap-8">
+                <!-- Search Box -->
+                <div class="bg-white p-8 rounded-[24px] shadow-sm flex flex-col items-center justify-center py-12">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-2 font-manrope">Find Invoice Details</h2>
+                    <p class="text-gray-500 mb-8">Enter invoice number or patient name to view full details</p>
+                    
+                    <div class="relative w-full max-w-2xl">
+                        <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 text-gray-400"></i>
+                        <input 
+                            type="text" 
+                            id="invoice-search-input"
+                            placeholder="Enter invoice ID (e.g., INV-011)..."
+                            class="w-full pl-14 pr-4 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                        >
+                        <button onclick="searchInvoice()" class="absolute right-2 top-2 bottom-2 bg-primary hover:bg-[#0891a0] text-white px-6 rounded-xl font-bold transition-colors">
+                            Search
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Results Area -->
+                <div id="search-results" class="flex-1 bg-white rounded-[24px] shadow-sm p-8 hidden flex flex-col">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl font-bold text-gray-800 font-manrope">Search Results</h3>
+                        <button onclick="closeSearchResults()" class="text-gray-400 hover:text-gray-600">
+                            <i data-lucide="x" class="w-6 h-6"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="overflow-y-auto flex-1">
+                        <div id="results-list" class="space-y-4">
+                            <!-- Results injected via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Logic -->
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // --- Data Management (LocalStorage) ---
+        const defaultInvoices = [
+            { id: "INV-011", patient: "Abdullah Salem", service: "X-Ray", amount: 250, discount: 10, status: "Paid", date: "2024-06-01" },
+            { id: "INV-012", patient: "Rawan Omar", service: "Blood Test", amount: 150, discount: 5, status: "Pending", date: "2024-06-02" },
+            { id: "INV-013", patient: "Khalid Ali", service: "Consultation", amount: 300, discount: 0, status: "Unpaid", date: "2024-06-02" }
+        ];
+        let invoices = JSON.parse(localStorage.getItem('mediflow_invoices')) || defaultInvoices;
+
+        // --- Functions: Billing ---
+        function saveInvoices() {
+            localStorage.setItem('mediflow_invoices', JSON.stringify(invoices));
+            renderInvoices();
+            renderHistory();
+        }
+
+        function renderInvoices() {
+            const tbody = document.getElementById('invoices-table-body');
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            tbody.innerHTML = '';
+
+            const filteredInvoices = invoices.filter(inv => 
+                inv.patient.toLowerCase().includes(searchTerm) || 
+                inv.id.toLowerCase().includes(searchTerm)
+            );
+
+            filteredInvoices.forEach(inv => {
+                const statusColor = 
+                    inv.status === 'Paid' ? 'bg-green-100 text-green-700' :
+                    inv.status === 'Pending' ? 'bg-yellow-100 text-yellow-700' :
+                    'bg-red-100 text-red-700';
+
+                // Calculate discounted amount
+                const discount = inv.discount || 0;
+                const discountedAmount = inv.amount - (inv.amount * discount / 100);
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50/50 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-6 pl-8 font-medium text-gray-700">${inv.id}</td>
+                    <td class="py-6 font-medium text-gray-700">${inv.patient}</td>
+                    <td class="py-6 text-gray-500">${inv.service}</td>
+                    <td class="py-6 text-gray-500">${discountedAmount.toFixed(2)} SAR</td>
+                    <td class="py-6 text-gray-500">${discount}%</td>
+                    <td class="py-6">
+                        <span class="px-4 py-1.5 rounded-full font-bold ${statusColor}">${inv.status}</span>
+                    </td>
+                    <td class="py-6 pr-8">
+                        <div class="flex gap-3">
+                            <button onclick="updateInvoiceStatus('${inv.id}', 'Paid')" class="h-8 w-8 flex items-center justify-center text-green-500 bg-green-50 hover:bg-green-100 rounded-lg transition-colors" title="Mark as Paid">
+                                <i data-lucide="check-circle" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="updateInvoiceStatus('${inv.id}', 'Unpaid')" class="h-8 w-8 flex items-center justify-center text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors" title="Mark as Unpaid">
+                                <i data-lucide="x-circle" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="openInvoiceModal('edit', '${inv.id}')" class="h-8 w-8 flex items-center justify-center text-orange-500 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors" title="Edit Invoice">
+                                <i data-lucide="edit" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteInvoice('${inv.id}')" class="h-8 w-8 flex items-center justify-center text-red-500 bg-red-50 hover:bg-red-100 rounded-lg transition-colors" title="Delete">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        function updateInvoiceStatus(id, newStatus) {
+            const index = invoices.findIndex(i => i.id === id);
+            if (index !== -1) {
+                invoices[index].status = newStatus;
+                saveInvoices();
+            }
+        }
+
+        function deleteInvoice(id) {
+            if (confirm('Are you sure you want to delete this invoice?')) {
+                invoices = invoices.filter(i => i.id !== id);
+                saveInvoices();
+            }
+        }
+
+        document.getElementById('search-input').oninput = renderInvoices;
+
+        // --- Functions: Invoice Modal ---
+        function openInvoiceModal(mode, id = null) {
+            const modal = document.getElementById('invoice-modal');
+            const title = document.getElementById('invoice-modal-title');
+            const form = document.getElementById('invoice-form');
+
+            if (mode === 'edit' && id) {
+                const inv = invoices.find(i => i.id === id);
+                document.getElementById('invoice-id').value = inv.id;
+                document.getElementById('invoice-patient').value = inv.patient;
+                document.getElementById('invoice-service').value = inv.service;
+                document.getElementById('invoice-amount').value = inv.amount;
+                document.getElementById('invoice-discount').value = inv.discount || 0;
+                title.textContent = 'Edit Invoice';
+            } else {
+                form.reset();
+                document.getElementById('invoice-id').value = '';
+                title.textContent = 'Create New Invoice';
+            }
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeInvoiceModal() {
+            const modal = document.getElementById('invoice-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('invoice-form').onsubmit = (e) => {
+            e.preventDefault();
+            const id = document.getElementById('invoice-id').value;
+            const patient = document.getElementById('invoice-patient').value;
+            const service = document.getElementById('invoice-service').value;
+            const amount = parseFloat(document.getElementById('invoice-amount').value) || 0;
+            const discount = parseFloat(document.getElementById('invoice-discount').value) || 0;
+            const date = new Date().toISOString().split('T')[0];
+
+            if (id) {
+                // Edit
+                const index = invoices.findIndex(i => i.id === id);
+                if (index !== -1) {
+                    invoices[index] = { ...invoices[index], patient, service, amount, discount };
+                }
+            } else {
+                // Add
+                const newId = `INV-${Math.floor(100 + Math.random() * 900)}`;
+                invoices.push({ id: newId, patient, service, amount, discount, status: 'Pending', date });
+            }
+
+            saveInvoices();
+            closeInvoiceModal();
+        };
+
+        // --- Functions: Payment History ---
+        function renderHistory() {
+            const tbody = document.getElementById('history-table-body');
+            tbody.innerHTML = '';
+
+            // Calculate Stats with discounted amounts
+            const totalRevenue = invoices.filter(i => i.status === 'Paid').reduce((sum, i) => {
+                const discount = i.discount || 0;
+                const discountedAmount = i.amount - (i.amount * discount / 100);
+                return sum + discountedAmount;
+            }, 0);
+            const paidCount = invoices.filter(i => i.status === 'Paid').length;
+            const pendingCount = invoices.filter(i => i.status === 'Pending').length;
+
+            document.getElementById('total-revenue').textContent = `${totalRevenue.toFixed(2)} SAR`;
+            document.getElementById('paid-count').textContent = paidCount;
+            document.getElementById('pending-count').textContent = pendingCount;
+
+            // Render Table (Sorted by Date)
+            const sortedInvoices = [...invoices].sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            sortedInvoices.forEach(inv => {
+                const statusColor = inv.status === 'Paid' ? 'text-green-600' : 'text-yellow-600';
+                
+                // Calculate discounted amount
+                const discount = inv.discount || 0;
+                const discountedAmount = inv.amount - (inv.amount * discount / 100);
+                
+                const tr = document.createElement('tr');
+                tr.className = 'border-b border-gray-100 hover:bg-gray-50';
+                tr.innerHTML = `
+                    <td class="py-4 pl-8 text-gray-600">${inv.date}</td>
+                    <td class="py-4 font-medium text-gray-800">${inv.id}</td>
+                    <td class="py-4 text-gray-600">${inv.patient}</td>
+                    <td class="py-4 text-gray-600">${discountedAmount.toFixed(2)} SAR</td>
+                    <td class="py-4 pr-8 font-bold ${statusColor}">${inv.status}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- Functions: Search Invoice ---
+        function searchInvoice() {
+            const query = document.getElementById('invoice-search-input').value.toLowerCase();
+            const resultsContainer = document.getElementById('search-results');
+            const resultsList = document.getElementById('results-list');
+            
+            if (!query) {
+                alert('Please enter an invoice ID or patient name');
+                return;
+            }
+
+            // Find ALL matching invoices
+            const matchingInvoices = invoices.filter(i => i.id.toLowerCase().includes(query) || i.patient.toLowerCase().includes(query));
+            
+            if (matchingInvoices.length > 0) {
+                resultsList.innerHTML = ''; // Clear previous results
+                
+                matchingInvoices.forEach(inv => {
+                    const statusColor = 
+                        inv.status === 'Paid' ? 'bg-green-100 text-green-700' : 
+                        inv.status === 'Pending' ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700';
+
+                    // Calculate discounted amount
+                    const discount = inv.discount || 0;
+                    const discountedAmount = inv.amount - (inv.amount * discount / 100);
+
+                    const card = document.createElement('div');
+                    card.className = 'border border-gray-100 rounded-xl p-6 hover:shadow-md transition-shadow bg-gray-50/50';
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <h4 class="font-bold text-lg text-gray-800">${inv.patient}</h4>
+                                <p class="text-sm text-gray-500">${inv.id}</p>
+                            </div>
+                            <span class="px-3 py-1 rounded-full text-sm font-bold ${statusColor}">${inv.status}</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 text-sm">
+                            <div>
+                                <p class="text-gray-500">Service</p>
+                                <p class="font-medium text-gray-800">${inv.service}</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-500">Amount</p>
+                                <p class="font-bold text-primary">${discountedAmount.toFixed(2)} SAR</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-500">Date</p>
+                                <p class="font-medium text-gray-800">${inv.date}</p>
+                            </div>
+                        </div>
+                    `;
+                    resultsList.appendChild(card);
+                });
+                
+                resultsContainer.classList.remove('hidden');
+            } else {
+                alert('No invoices found matching your search.');
+                resultsContainer.classList.add('hidden');
+            }
+        }
+
+        function closeSearchResults() {
+            document.getElementById('search-results').classList.add('hidden');
+        }
+
+        // Print Invoice Function
+        function printInvoice() {
+            // In a real app, this would print the selected invoice. 
+            // For now, we'll print the last added invoice or show an alert if none.
+            if (invoices.length === 0) {
+                alert('No invoices to print.');
+                return;
+            }
+            
+            const invoice = invoices[0]; // Just picking the first one for demo
+            
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                <head>
+                    <title>Invoice #${invoice.id}</title>
+                    <style>
+                        body { font-family: 'Arial', sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
+                        .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 20px; margin-bottom: 30px; }
+                        .logo { font-size: 24px; font-weight: bold; color: #0AA6B7; }
+                        .title { font-size: 20px; margin-top: 10px; text-transform: uppercase; }
+                        .details { margin-bottom: 30px; }
+                        .row { display: flex; justify-content: space-between; margin-bottom: 10px; }
+                        .label { font-weight: bold; }
+                        .total { font-size: 18px; font-weight: bold; border-top: 1px solid #eee; padding-top: 10px; margin-top: 20px; }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">
+                        <div class="logo">MediFlow EHR</div>
+                        <div class="title">Invoice</div>
+                    </div>
+                    <div class="details">
+                        <div class="row"><span class="label">Invoice ID:</span> <span>${invoice.id}</span></div>
+                        <div class="row"><span class="label">Date:</span> <span>${invoice.date}</span></div>
+                        <div class="row"><span class="label">Patient:</span> <span>${invoice.patientName}</span></div>
+                        <div class="row"><span class="label">Service:</span> <span>${invoice.service}</span></div>
+                        <div class="row"><span class="label">Status:</span> <span>${invoice.status}</span></div>
+                    </div>
+                    <div class="total">
+                        <div class="row"><span class="label">Total Amount:</span> <span>$${invoice.amount}</span></div>
+                    </div>
+                    <script>window.onload = function() { window.print(); }<\/script>
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+        }
+
+        // Generate Account Statement Function
+        function generateAccountStatement() {
+            const printWindow = window.open('', '_blank');
+            let rows = invoices.map(inv => `
+                <tr>
+                    <td>${inv.date}</td>
+                    <td>${inv.id}</td>
+                    <td>${inv.service}</td>
+                    <td>$${inv.amount}</td>
+                    <td>${inv.status}</td>
+                </tr>
+            `).join('');
+
+            printWindow.document.write(`
+                <html>
+                <head>
+                    <title>Account Statement</title>
+                    <style>
+                        body { font-family: 'Arial', sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
+                        .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 20px; margin-bottom: 30px; }
+                        .logo { font-size: 24px; font-weight: bold; color: #0AA6B7; }
+                        .title { font-size: 20px; margin-top: 10px; text-transform: uppercase; }
+                        table { w-full; border-collapse: collapse; width: 100%; }
+                        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                        th { background-color: #f2f2f2; }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">
+                        <div class="logo">MediFlow EHR</div>
+                        <div class="title">Account Statement</div>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Invoice ID</th>
+                                <th>Service</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rows}
+                        </tbody>
+                    </table>
+                    <script>window.onload = function() { window.print(); }<\/script>
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+        }
+
+        // Initial Render
+        renderInvoices();
+        renderHistory();
+
+        // Navigation Logic
+        function navigateTo(pageId) {
+            // Update Sidebar
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('active');
+                el.classList.remove('opacity-100');
+                el.classList.add('opacity-90');
+            });
+            const activeNav = document.getElementById('nav-' + pageId);
+            activeNav.classList.add('active');
+            activeNav.classList.remove('opacity-90');
+            activeNav.classList.add('opacity-100');
+
+            // Update Content
+            document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+            document.getElementById('page-' + pageId).classList.add('active');
+
+            // Update Header
+            const title = document.getElementById('page-title');
+            const icon = document.getElementById('page-icon');
+            const searchContainer = document.getElementById('search-container');
+            const headerActions = document.getElementById('header-actions');
+
+            if (pageId === 'billing') {
+                title.textContent = 'Billing & Payments Management';
+                icon.setAttribute('data-lucide', 'banknote');
+                searchContainer.classList.remove('hidden');
+                document.getElementById('search-input').placeholder = "Search by patient name or invoice number";
+                headerActions.classList.remove('hidden');
+            } else if (pageId === 'history') {
+                title.textContent = 'Payment History';
+                icon.setAttribute('data-lucide', 'history');
+                searchContainer.classList.add('hidden');
+                headerActions.classList.add('hidden');
+            } else if (pageId === 'search') {
+                title.textContent = 'Search Invoice';
+                icon.setAttribute('data-lucide', 'search');
+                searchContainer.classList.add('hidden');
+                headerActions.classList.add('hidden');
+            }
+            
+            lucide.createIcons();
+        }
+    </script>
+</body>
+</html>

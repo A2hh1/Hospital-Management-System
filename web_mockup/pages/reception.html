@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediFlow EHR - Receptionist Module</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS (via CDN for simplicity in vanilla) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Custom Config for Tailwind to match our theme -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        manrope: ['Manrope', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#0AA6B7', // Using hex directly for simplicity
+                        'primary-foreground': '#ffffff',
+                        sidebar: '#0AA6B7',
+                        background: '#F0F9FA',
+                        foreground: '#333333',
+                        muted: '#F7FBFD',
+                        'muted-foreground': '#64748b',
+                    },
+                    borderRadius: {
+                        'xl': '0.75rem',
+                        '2xl': '1rem',
+                        '3xl': '1.5rem',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background-color: rgba(100, 116, 139, 0.2);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background-color: rgba(100, 116, 139, 0.4);
+        }
+        
+        /* Hide/Show logic */
+        .page-section {
+            display: none;
+            animation: fadeIn 0.5s ease-out;
+        }
+        .page-section.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .nav-item.active {
+            background-color: rgba(255, 255, 255, 0.2);
+            font-weight: 700;
+        }
+        .nav-item.active .active-dot {
+            display: block;
+        }
+        .nav-item .active-dot {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-background text-foreground font-sans min-h-screen flex">
+
+    <!-- Sidebar -->
+    <div class="h-screen w-64 bg-sidebar text-white flex flex-col py-6 rounded-r-[40px] shadow-xl fixed left-0 top-0 z-50">
+        <!-- Logo -->
+        <div class="flex flex-col items-center mb-12">
+            <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center mb-2 shadow-md">
+                <div class="w-10 h-10 bg-primary rounded-full flex items-center justify-center">
+                    <span class="text-white font-bold text-xl">M</span>
+                </div>
+            </div>
+            <h1 class="font-manrope font-bold text-lg tracking-wide">MediFlow EHR</h1>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 px-4 space-y-4">
+            <div onclick="navigateTo('home')" id="nav-home" class="nav-item flex items-center gap-4 px-4 py-3 rounded-xl cursor-pointer transition-all duration-200 hover:bg-white/10 opacity-90 hover:opacity-100 active">
+                <div class="active-dot w-2 h-2 bg-white rounded-full absolute left-6"></div>
+                <i data-lucide="users" class="w-5 h-5 ml-4"></i>
+                <span class="font-manrope">The patients</span>
+            </div>
+            
+            <div onclick="navigateTo('orders')" id="nav-orders" class="nav-item flex items-center gap-4 px-4 py-3 rounded-xl cursor-pointer transition-all duration-200 hover:bg-white/10 opacity-90 hover:opacity-100">
+                <div class="active-dot w-2 h-2 bg-white rounded-full absolute left-6"></div>
+                <i data-lucide="clipboard-list" class="w-5 h-5 ml-4"></i>
+                <span class="font-manrope">Orders</span>
+            </div>
+
+            <div onclick="navigateTo('reports')" id="nav-reports" class="nav-item flex items-center gap-4 px-4 py-3 rounded-xl cursor-pointer transition-all duration-200 hover:bg-white/10 opacity-90 hover:opacity-100">
+                <div class="active-dot w-2 h-2 bg-white rounded-full absolute left-6"></div>
+                <i data-lucide="file-text" class="w-5 h-5 ml-4"></i>
+                <span class="font-manrope">Reports</span>
+            </div>
+        </nav>
+
+        <!-- Bottom Actions -->
+        <div class="px-4 space-y-6 flex flex-col items-center">
+            <div onclick="window.location.href='../index.html'" class="flex items-center gap-4 px-4 py-2 text-white/80 hover:text-white cursor-pointer transition-colors">
+                <i data-lucide="log-out" class="w-5 h-5"></i>
+                <span class="font-manrope font-medium">Logout</span>
+            </div>
+            <button class="rounded-full bg-white/20 hover:bg-white/30 text-white w-10 h-10 flex items-center justify-center transition-colors">
+                <i data-lucide="sun" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 ml-64 p-8 min-h-screen flex flex-col">
+        
+        <!-- Header (Dynamic) -->
+        <header class="flex justify-between items-center mb-10">
+            <div class="flex items-center gap-3 text-primary">
+                <i id="page-icon" data-lucide="users" class="w-8 h-8"></i>
+                <h1 id="page-title" class="font-manrope font-bold text-2xl text-foreground">Managing patient records</h1>
+            </div>
+
+            <div class="flex items-center gap-6">
+                <!-- Search Bar -->
+                <div id="search-container" class="relative w-96">
+                    <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"></i>
+                    <input 
+                        type="text" 
+                        id="search-input"
+                        placeholder="Search by medical number"
+                        class="w-full pl-10 bg-white border-none shadow-sm h-12 rounded-xl text-base focus:outline-none focus:ring-1 focus:ring-primary/30"
+                    >
+                </div>
+                
+                <!-- Custom Actions Container (for Orders page) -->
+                <div id="header-actions" class="hidden flex gap-4">
+                    <button onclick="openOrderModal('add')" class="bg-primary hover:bg-[#0891a0] text-white rounded-xl px-6 h-12 font-bold shadow-lg shadow-primary/20 flex items-center transition-colors">
+                        <i data-lucide="plus" class="w-5 h-5 mr-2"></i>
+                        Add New Order
+                    </button>
+                </div>
+
+                <!-- Notification Bell -->
+                <div class="relative cursor-pointer group">
+                    <div class="w-10 h-10 bg-white rounded-full shadow-sm flex items-center justify-center group-hover:shadow-md transition-all">
+                        <i data-lucide="bell" class="w-5 h-5 text-primary"></i>
+                    </div>
+                    <div class="absolute top-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- PAGE 1: HOME (Patients) -->
+        <div id="page-home" class="page-section active flex-1">
+            <div class="flex gap-8 h-full">
+                <!-- Table -->
+                <div class="flex-1">
+                    <div class="bg-white shadow-sm rounded-[20px] overflow-hidden h-full flex flex-col">
+                        <div class="overflow-y-auto flex-1">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-[#F0F9FA] sticky top-0 z-10">
+                                    <tr>
+                                        <th class="py-6 pl-8 text-primary font-bold">Medical number</th>
+                                        <th class="py-6 text-primary font-bold">Patient name</th>
+                                        <th class="py-6 text-primary font-bold">Mobile number</th>
+                                        <th class="py-6 text-primary font-bold">Address</th>
+                                        <th class="py-6 pr-8 text-primary font-bold">Last visit date</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="patients-table-body" class="divide-y divide-gray-100">
+                                    <!-- Rows will be injected via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Actions -->
+                <div class="w-80 flex flex-col gap-6">
+                    <div onclick="openPatientModal('add')" class="bg-white p-8 rounded-[24px] shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col items-center justify-center gap-4 h-48 border border-transparent hover:border-primary/10">
+                        <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                            <i data-lucide="plus" class="w-8 h-8 text-blue-500"></i>
+                        </div>
+                        <span class="font-manrope font-bold text-lg text-gray-700 text-center">Add a patient</span>
+                    </div>
+                    <div onclick="deleteSelectedPatient()" class="bg-white p-8 rounded-[24px] shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col items-center justify-center gap-4 h-48 border border-transparent hover:border-primary/10">
+                        <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                            <i data-lucide="trash-2" class="w-8 h-8 text-blue-500"></i>
+                        </div>
+                        <span class="font-manrope font-bold text-lg text-gray-700 text-center">Delete a patient</span>
+                    </div>
+                    <div onclick="openPatientModal('edit')" class="bg-white p-8 rounded-[24px] shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col items-center justify-center gap-4 h-48 border border-transparent hover:border-primary/10">
+                        <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                            <i data-lucide="edit-2" class="w-8 h-8 text-blue-500"></i>
+                        </div>
+                        <span class="font-manrope font-bold text-lg text-gray-700 text-center">Edit Card patient</span>
+                    </div>
+                    <div onclick="generateFaceSheet()" class="bg-white p-8 rounded-[24px] shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col items-center justify-center gap-4 h-48 border border-transparent hover:border-primary/10">
+                        <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                            <i data-lucide="file-text" class="w-8 h-8 text-blue-500"></i>
+                        </div>
+                        <span class="font-manrope font-bold text-lg text-gray-700 text-center">Generate Face Sheet</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Patient Modal -->
+        <div id="patient-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-[100]">
+            <div class="bg-white rounded-[24px] p-8 w-[500px] shadow-2xl transform transition-all scale-100">
+                <h2 id="modal-title" class="text-2xl font-bold text-gray-800 mb-6 font-manrope">Add New Patient</h2>
+                <form id="patient-form" class="space-y-4">
+                    <input type="hidden" id="patient-id">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Patient Name</label>
+                        <input type="text" id="patient-name" required class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Mobile Number</label>
+                        <input type="tel" id="patient-mobile" required class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                        <input type="text" id="patient-address" required class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all">
+                    </div>
+                    <div class="flex gap-4 mt-8">
+                        <button type="button" onclick="closePatientModal()" class="flex-1 py-3 rounded-xl border border-gray-200 text-gray-600 font-bold hover:bg-gray-50 transition-colors">Cancel</button>
+                        <button type="submit" class="flex-1 py-3 rounded-xl bg-primary text-white font-bold hover:bg-[#0891a0] shadow-lg shadow-primary/20 transition-all">Save Patient</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- PAGE 2: ORDERS -->
+        <div id="page-orders" class="page-section flex-1">
+            <div class="bg-white shadow-sm rounded-[20px] overflow-hidden h-full flex flex-col">
+                <div class="overflow-y-auto flex-1">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-[#F0F9FA] sticky top-0 z-10">
+                            <tr>
+                                <th class="py-6 pl-8 text-primary font-bold">Order ID</th>
+                                <th class="py-6 text-primary font-bold">Patient Name</th>
+                                <th class="py-6 text-primary font-bold">Service</th>
+                                <th class="py-6 text-primary font-bold">Status</th>
+                                <th class="py-6 pr-8 text-primary font-bold">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orders-table-body" class="divide-y divide-gray-100">
+                            <!-- Rows will be injected via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Order Modal -->
+        <div id="order-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-[100]">
+            <div class="bg-white rounded-[24px] p-8 w-[500px] shadow-2xl transform transition-all scale-100">
+                <h2 id="order-modal-title" class="text-2xl font-bold text-gray-800 mb-6 font-manrope">Add New Order</h2>
+                <form id="order-form" class="space-y-4">
+                    <input type="hidden" id="order-id">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Patient Name</label>
+                        <select id="order-patient" required class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all bg-white">
+                            <!-- Options injected via JS -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Service</label>
+                        <select id="order-service" required class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all bg-white">
+                            <option value="Blood Test">Blood Test</option>
+                            <option value="X-Ray">X-Ray</option>
+                            <option value="Consultation">Consultation</option>
+                            <option value="Ultrasound">Ultrasound</option>
+                            <option value="MRI">MRI</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                        <select id="order-status" required class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all bg-white">
+                            <option value="Pending">Pending</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Cancelled">Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="flex gap-4 mt-8">
+                        <button type="button" onclick="closeOrderModal()" class="flex-1 py-3 rounded-xl border border-gray-200 text-gray-600 font-bold hover:bg-gray-50 transition-colors">Cancel</button>
+                        <button type="submit" class="flex-1 py-3 rounded-xl bg-primary text-white font-bold hover:bg-[#0891a0] shadow-lg shadow-primary/20 transition-all">Save Order</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- PAGE 3: REPORTS -->
+        <div id="page-reports" class="page-section flex-1">
+            <div class="grid grid-cols-4 gap-6 h-64">
+                <!-- Card 1: Daily Summary Report -->
+                <div onclick="generateReport('daily')" class="bg-white p-6 rounded-[24px] shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col items-center justify-center gap-4 border border-transparent hover:border-primary/10">
+                    <div class="w-16 h-16 bg-cyan-50 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                        <i data-lucide="calendar" class="w-8 h-8 text-primary"></i>
+                    </div>
+                    <span class="font-manrope font-bold text-base text-gray-700 text-center">Daily Summary Report</span>
+                </div>
+
+                <!-- Card 2: Patient Visit History -->
+                <div onclick="generateReport('history')" class="bg-white p-6 rounded-[24px] shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col items-center justify-center gap-4 border border-transparent hover:border-primary/10">
+                    <div class="w-16 h-16 bg-cyan-50 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                        <i data-lucide="activity" class="w-8 h-8 text-primary"></i>
+                    </div>
+                    <span class="font-manrope font-bold text-base text-gray-700 text-center">Patient Visit History</span>
+                </div>
+
+                <!-- Card 3: Orders Statistics -->
+                <div onclick="generateReport('stats')" class="bg-white p-6 rounded-[24px] shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col items-center justify-center gap-4 border border-transparent hover:border-primary/10">
+                    <div class="w-16 h-16 bg-cyan-50 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                        <i data-lucide="bar-chart-2" class="w-8 h-8 text-primary"></i>
+                    </div>
+                    <span class="font-manrope font-bold text-base text-gray-700 text-center">Orders Statistics</span>
+                </div>
+
+                <!-- Card 4: Export Data -->
+                <div onclick="exportData()" class="bg-white p-6 rounded-[24px] shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col items-center justify-center gap-4 border border-transparent hover:border-primary/10">
+                    <div class="w-16 h-16 bg-cyan-50 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                        <i data-lucide="download" class="w-8 h-8 text-primary"></i>
+                    </div>
+                    <span class="font-manrope font-bold text-base text-gray-700 text-center">Export Data (PDF/Excel)</span>
+                </div>
+            </div>
+
+            <!-- Report Result Container -->
+            <div id="report-result" class="mt-8 bg-white rounded-[24px] shadow-sm p-8 hidden min-h-[400px]">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 id="report-title" class="text-xl font-bold text-gray-800 font-manrope">Report Result</h3>
+                    <button onclick="closeReport()" class="text-gray-400 hover:text-gray-600">
+                        <i data-lucide="x" class="w-6 h-6"></i>
+                    </button>
+                </div>
+                <div id="report-content" class="overflow-y-auto max-h-[500px]">
+                    <!-- Content injected via JS -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Logic -->
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // --- Data Management (LocalStorage) ---
+        const defaultPatients = [
+            { id: 7, name: "Mohammed", mobile: "+966110119999", address: "Riyadh", lastVisit: "2023/12/30" },
+            { id: 17, name: "Abdullah", mobile: "+966110118988", address: "Najaf", lastVisit: "2024/2/14" },
+            { id: 27, name: "Younes", mobile: "+966110119979", address: "Jeddah", lastVisit: "2024/2/1" },
+            { id: 35, name: "Sarah", mobile: "+966110115555", address: "Dammam", lastVisit: "2024/3/10" },
+            { id: 42, name: "Fatima", mobile: "+966110112222", address: "Mecca", lastVisit: "2024/3/15" }
+        ];
+
+        let patients = JSON.parse(localStorage.getItem('mediflow_patients')) || defaultPatients;
+        let selectedPatientId = null;
+
+        function savePatients() {
+            localStorage.setItem('mediflow_patients', JSON.stringify(patients));
+            renderPatients();
+        }
+
+        function renderPatients() {
+            const tbody = document.getElementById('patients-table-body');
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            
+            tbody.innerHTML = '';
+            
+            const filteredPatients = patients.filter(p => 
+                p.name.toLowerCase().includes(searchTerm) || 
+                p.id.toString().includes(searchTerm)
+            );
+
+            filteredPatients.forEach(patient => {
+                const tr = document.createElement('tr');
+                tr.className = `hover:bg-gray-50/50 transition-colors cursor-pointer ${selectedPatientId === patient.id ? 'bg-blue-50/80' : ''}`;
+                tr.onclick = () => selectPatient(patient.id);
+                tr.innerHTML = `
+                    <td class="py-6 pl-8 font-medium text-gray-700">${patient.id}</td>
+                    <td class="py-6 font-medium text-gray-700">${patient.name}</td>
+                    <td class="py-6 text-gray-500">${patient.mobile}</td>
+                    <td class="py-6 text-gray-500">${patient.address}</td>
+                    <td class="py-6 pr-8 text-gray-500">${patient.lastVisit}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function selectPatient(id) {
+            selectedPatientId = id;
+            renderPatients();
+        }
+
+        // --- Modal Logic ---
+        function openPatientModal(mode) {
+            const modal = document.getElementById('patient-modal');
+            const title = document.getElementById('modal-title');
+            const form = document.getElementById('patient-form');
+
+            if (mode === 'edit') {
+                if (!selectedPatientId) {
+                    alert('Please select a patient first');
+                    return;
+                }
+                const patient = patients.find(p => p.id === selectedPatientId);
+                document.getElementById('patient-id').value = patient.id;
+                document.getElementById('patient-name').value = patient.name;
+                document.getElementById('patient-mobile').value = patient.mobile;
+                document.getElementById('patient-address').value = patient.address;
+                title.textContent = 'Edit Patient';
+            } else {
+                form.reset();
+                document.getElementById('patient-id').value = '';
+                title.textContent = 'Add New Patient';
+            }
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePatientModal() {
+            const modal = document.getElementById('patient-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function deleteSelectedPatient() {
+            if (!selectedPatientId) {
+                alert('Please select a patient first');
+                return;
+            }
+            if (confirm('Are you sure you want to delete this patient?')) {
+                patients = patients.filter(p => p.id !== selectedPatientId);
+                selectedPatientId = null;
+                savePatients();
+            }
+        }
+
+        // --- Event Listeners ---
+        document.getElementById('patient-form').onsubmit = (e) => {
+            e.preventDefault();
+            const id = document.getElementById('patient-id').value;
+            const name = document.getElementById('patient-name').value;
+            const mobile = document.getElementById('patient-mobile').value;
+            const address = document.getElementById('patient-address').value;
+            const today = new Date().toISOString().split('T')[0].replace(/-/g, '/');
+
+            if (id) {
+                // Edit
+                const index = patients.findIndex(p => p.id == id);
+                if (index !== -1) {
+                    patients[index] = { ...patients[index], name, mobile, address };
+                }
+            } else {
+                // Add
+                const newId = patients.length > 0 ? Math.max(...patients.map(p => p.id)) + 1 : 1;
+                patients.push({ id: newId, name, mobile, address, lastVisit: today });
+            }
+
+            savePatients();
+            closePatientModal();
+        };
+
+        document.getElementById('search-input').oninput = renderPatients;
+
+        // --- Orders Data Management ---
+        const defaultOrders = [
+            { id: "ORD-001", patientName: "Ali Mohammed", service: "Blood Test", status: "Pending" },
+            { id: "ORD-002", patientName: "Salem Ahmed", service: "X-Ray", status: "Completed" }
+        ];
+
+        let orders = JSON.parse(localStorage.getItem('mediflow_orders')) || defaultOrders;
+
+        function saveOrders() {
+            localStorage.setItem('mediflow_orders', JSON.stringify(orders));
+            renderOrders();
+        }
+
+        function renderOrders() {
+            const tbody = document.getElementById('orders-table-body');
+            tbody.innerHTML = '';
+            
+            orders.forEach(order => {
+                const statusColor = 
+                    order.status === 'Pending' ? 'bg-[#FFF3CD] text-yellow-700' :
+                    order.status === 'Completed' ? 'bg-[#D4EDDA] text-green-700' :
+                    'bg-red-100 text-red-700';
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50/50 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-6 pl-8 font-medium text-gray-700">${order.id}</td>
+                    <td class="py-6 font-medium text-gray-700">${order.patientName}</td>
+                    <td class="py-6 text-gray-500">${order.service}</td>
+                    <td class="py-6">
+                        <span class="px-4 py-1.5 rounded-full font-bold ${statusColor}">${order.status}</span>
+                    </td>
+                    <td class="py-6 pr-8">
+                        <div class="flex gap-3">
+                            <button onclick="openOrderModal('edit', '${order.id}')" class="h-8 w-8 flex items-center justify-center text-orange-500 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors">
+                                <i data-lucide="edit" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteOrder('${order.id}')" class="h-8 w-8 flex items-center justify-center text-red-500 bg-red-50 hover:bg-red-100 rounded-lg transition-colors">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        function openOrderModal(mode, orderId = null) {
+            const modal = document.getElementById('order-modal');
+            const title = document.getElementById('order-modal-title');
+            const form = document.getElementById('order-form');
+            const patientSelect = document.getElementById('order-patient');
+
+            // Populate patients dropdown
+            patientSelect.innerHTML = patients.map(p => `<option value="${p.name}">${p.name}</option>`).join('');
+
+            if (mode === 'edit' && orderId) {
+                const order = orders.find(o => o.id === orderId);
+                document.getElementById('order-id').value = order.id;
+                document.getElementById('order-patient').value = order.patientName;
+                document.getElementById('order-service').value = order.service;
+                document.getElementById('order-status').value = order.status;
+                title.textContent = 'Edit Order';
+            } else {
+                form.reset();
+                document.getElementById('order-id').value = '';
+                title.textContent = 'Add New Order';
+            }
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeOrderModal() {
+            const modal = document.getElementById('order-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function deleteOrder(id) {
+            if (confirm('Are you sure you want to delete this order?')) {
+                orders = orders.filter(o => o.id !== id);
+                saveOrders();
+            }
+        }
+
+        document.getElementById('order-form').onsubmit = (e) => {
+            e.preventDefault();
+            const id = document.getElementById('order-id').value;
+            const patientName = document.getElementById('order-patient').value;
+            const service = document.getElementById('order-service').value;
+            const status = document.getElementById('order-status').value;
+
+            if (id) {
+                // Edit
+                const index = orders.findIndex(o => o.id === id);
+                if (index !== -1) {
+                    orders[index] = { ...orders[index], patientName, service, status };
+                }
+            } else {
+                // Add
+                const newId = `ORD-${String(orders.length + 1).padStart(3, '0')}`;
+                orders.push({ id: newId, patientName, service, status });
+            }
+
+            saveOrders();
+            closeOrderModal();
+        };
+        // Generate Face Sheet Function
+        function generateFaceSheet() {
+            if (!selectedPatientId) {
+                alert('Please select a patient first to generate their Face Sheet.');
+                return;
+            }
+            
+            const patient = patients.find(p => p.id === selectedPatientId);
+            if (!patient) return;
+
+            // Create a printable window
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                <head>
+                    <title>Face Sheet - ${patient.name}</title>
+                    <style>
+                        body { font-family: 'Arial', sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
+                        .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 20px; margin-bottom: 30px; }
+                        .logo { font-size: 24px; font-weight: bold; color: #0AA6B7; }
+                        .title { font-size: 20px; margin-top: 10px; text-transform: uppercase; }
+                        .section { margin-bottom: 25px; }
+                        .section-title { font-weight: bold; background: #f0f9fa; padding: 8px; border-left: 4px solid #0AA6B7; margin-bottom: 15px; }
+                        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+                        .field { margin-bottom: 10px; }
+                        .label { font-weight: bold; color: #666; font-size: 12px; text-transform: uppercase; }
+                        .value { font-size: 16px; border-bottom: 1px solid #eee; padding-bottom: 4px; }
+                        .footer { margin-top: 50px; font-size: 12px; text-align: center; color: #999; border-top: 1px solid #eee; padding-top: 20px; }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">
+                        <div class="logo">MediFlow EHR</div>
+                        <div class="title">Patient Face Sheet</div>
+                    </div>
+                    
+                    <div class="section">
+                        <div class="section-title">Demographics</div>
+                        <div class="grid">
+                            <div class="field">
+                                <div class="label">Medical Record Number (MRN)</div>
+                                <div class="value">${patient.mrn}</div>
+                            </div>
+                            <div class="field">
+                                <div class="label">Full Name</div>
+                                <div class="value">${patient.name}</div>
+                            </div>
+                            <div class="field">
+                                <div class="label">Date of Birth</div>
+                                <div class="value">1985-04-12</div> <!-- Placeholder as DOB wasn't in original schema -->
+                            </div>
+                            <div class="field">
+                                <div class="label">Gender</div>
+                                <div class="value">Male</div> <!-- Placeholder -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">Contact Information</div>
+                        <div class="grid">
+                            <div class="field">
+                                <div class="label">Mobile Number</div>
+                                <div class="value">${patient.mobile}</div>
+                            </div>
+                            <div class="field">
+                                <div class="label">Address</div>
+                                <div class="value">${patient.address}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">Visit Information</div>
+                        <div class="grid">
+                            <div class="field">
+                                <div class="label">Last Visit Date</div>
+                                <div class="value">${patient.lastVisit}</div>
+                            </div>
+                            <div class="field">
+                                <div class="label">Primary Physician</div>
+                                <div class="value">Dr. Sarah Johnson</div> <!-- Placeholder -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="footer">
+                        Generated on ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()} by MediFlow EHR System
+                    </div>
+                    
+                    <script>
+                        window.onload = function() { window.print(); }
+                    <\/script>
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+        }
+
+        // Initial Render
+        renderPatients();
+        renderOrders();
+        
+        // --- Reports Logic ---
+        function generateReport(type) {
+            const resultContainer = document.getElementById('report-result');
+            const title = document.getElementById('report-title');
+            const content = document.getElementById('report-content');
+            
+            resultContainer.classList.remove('hidden');
+            
+            if (type === 'daily') {
+                title.textContent = 'Daily Summary Report';
+                const today = new Date().toISOString().split('T')[0].replace(/-/g, '/');
+                const todayPatients = patients.filter(p => p.lastVisit === today);
+                
+                content.innerHTML = `
+                    <div class="grid grid-cols-3 gap-6 mb-8">
+                        <div class="bg-blue-50 p-6 rounded-2xl">
+                            <p class="text-sm text-gray-500 mb-1">Total Patients Today</p>
+                            <p class="text-3xl font-bold text-primary">${todayPatients.length}</p>
+                        </div>
+                        <div class="bg-green-50 p-6 rounded-2xl">
+                            <p class="text-sm text-gray-500 mb-1">Completed Orders</p>
+                            <p class="text-3xl font-bold text-green-600">${orders.filter(o => o.status === 'Completed').length}</p>
+                        </div>
+                        <div class="bg-yellow-50 p-6 rounded-2xl">
+                            <p class="text-sm text-gray-500 mb-1">Pending Orders</p>
+                            <p class="text-3xl font-bold text-yellow-600">${orders.filter(o => o.status === 'Pending').length}</p>
+                        </div>
+                    </div>
+                    <h4 class="font-bold mb-4 text-gray-700">Patients Visited Today</h4>
+                    ${todayPatients.length > 0 ? `
+                        <table class="w-full text-left">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="p-4 rounded-l-xl">Name</th>
+                                    <th class="p-4">Mobile</th>
+                                    <th class="p-4 rounded-r-xl">Address</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${todayPatients.map(p => `
+                                    <tr class="border-b border-gray-100">
+                                        <td class="p-4">${p.name}</td>
+                                        <td class="p-4 text-gray-500">${p.mobile}</td>
+                                        <td class="p-4 text-gray-500">${p.address}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    ` : '<p class="text-gray-500 italic">No patients visited today.</p>'}
+                `;
+            } else if (type === 'history') {
+                title.textContent = 'Patient Visit History';
+                content.innerHTML = `
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="p-4 rounded-l-xl">Date</th>
+                                <th class="p-4">Patient Name</th>
+                                <th class="p-4 rounded-r-xl">Mobile</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${patients.sort((a, b) => new Date(b.lastVisit) - new Date(a.lastVisit)).map(p => `
+                                <tr class="border-b border-gray-100 hover:bg-gray-50">
+                                    <td class="p-4 font-medium text-primary">${p.lastVisit}</td>
+                                    <td class="p-4">${p.name}</td>
+                                    <td class="p-4 text-gray-500">${p.mobile}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            } else if (type === 'stats') {
+                title.textContent = 'Orders Statistics';
+                const total = orders.length;
+                const completed = orders.filter(o => o.status === 'Completed').length;
+                const pending = orders.filter(o => o.status === 'Pending').length;
+                const cancelled = orders.filter(o => o.status === 'Cancelled').length;
+                
+                content.innerHTML = `
+                    <div class="flex items-center justify-center h-64">
+                        <div class="flex gap-8 items-end h-48 w-full max-w-md px-8 border-b border-gray-200">
+                            <div class="flex-1 bg-green-100 rounded-t-xl relative group" style="height: ${(completed/total)*100}%">
+                                <div class="absolute -top-8 left-1/2 -translate-x-1/2 font-bold text-green-600">${completed}</div>
+                                <div class="absolute bottom-2 left-1/2 -translate-x-1/2 text-xs text-green-800 font-medium">Done</div>
+                            </div>
+                            <div class="flex-1 bg-yellow-100 rounded-t-xl relative group" style="height: ${(pending/total)*100}%">
+                                <div class="absolute -top-8 left-1/2 -translate-x-1/2 font-bold text-yellow-600">${pending}</div>
+                                <div class="absolute bottom-2 left-1/2 -translate-x-1/2 text-xs text-yellow-800 font-medium">Pending</div>
+                            </div>
+                            <div class="flex-1 bg-red-100 rounded-t-xl relative group" style="height: ${(cancelled/total)*100}%">
+                                <div class="absolute -top-8 left-1/2 -translate-x-1/2 font-bold text-red-600">${cancelled}</div>
+                                <div class="absolute bottom-2 left-1/2 -translate-x-1/2 text-xs text-red-800 font-medium">Cancel</div>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-center text-gray-500 mt-4">Total Orders: ${total}</p>
+                `;
+            }
+            lucide.createIcons();
+        }
+
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ patients, orders }, null, 2));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "mediflow_data.json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+            alert('Data exported successfully as JSON file!');
+        }
+
+        function closeReport() {
+            document.getElementById('report-result').classList.add('hidden');
+        }
+
+        // Navigation Logic
+        function navigateTo(pageId) {
+            // Update Sidebar
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('active');
+                el.classList.remove('opacity-100');
+                el.classList.add('opacity-90');
+            });
+            const activeNav = document.getElementById('nav-' + pageId);
+            activeNav.classList.add('active');
+            activeNav.classList.remove('opacity-90');
+            activeNav.classList.add('opacity-100');
+
+            // Update Content
+            document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+            document.getElementById('page-' + pageId).classList.add('active');
+
+            // Update Header
+            const title = document.getElementById('page-title');
+            const icon = document.getElementById('page-icon');
+            const searchContainer = document.getElementById('search-container');
+            const headerActions = document.getElementById('header-actions');
+
+            if (pageId === 'home') {
+                title.textContent = 'Managing patient records';
+                icon.setAttribute('data-lucide', 'users');
+                searchContainer.classList.remove('hidden');
+                headerActions.classList.add('hidden');
+            } else if (pageId === 'orders') {
+                title.textContent = 'Orders Management';
+                icon.setAttribute('data-lucide', 'clipboard-list');
+                searchContainer.classList.add('hidden');
+                headerActions.classList.remove('hidden');
+            } else if (pageId === 'reports') {
+                title.textContent = 'Reports Dashboard';
+                icon.setAttribute('data-lucide', 'file-text');
+                searchContainer.classList.add('hidden');
+                headerActions.classList.add('hidden');
+            }
+            
+            lucide.createIcons();
+        }
+    </script>
+</body>
+</html>

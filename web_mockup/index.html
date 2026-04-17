@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediFlow EHR - Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        manrope: ['Manrope', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#0AA6B7',
+                        background: '#F0F9FA',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-background min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white rounded-[32px] shadow-xl p-12 w-full max-w-md">
+        <div class="flex flex-col items-center mb-10">
+            <div class="w-20 h-20 bg-cyan-50 rounded-full flex items-center justify-center mb-4 shadow-sm">
+                <div class="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
+                    <span class="text-white font-bold text-2xl">M</span>
+                </div>
+            </div>
+            <h1 class="font-manrope font-bold text-2xl text-gray-800">Welcome Back</h1>
+            <p class="text-gray-500 mt-2">Sign in to access your dashboard</p>
+        </div>
+
+        <form id="loginForm" class="space-y-6">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Username</label>
+                <input type="text" id="username" required class="w-full px-6 py-4 rounded-2xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all bg-gray-50/50" placeholder="Enter your username">
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Role</label>
+                <div class="relative">
+                    <select id="role" class="w-full px-6 py-4 rounded-2xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all bg-gray-50/50 appearance-none cursor-pointer">
+                        <option value="reception">Receptionist</option>
+                        <option value="pharmacist">Pharmacist</option>
+                        <option value="cashier">Cashier (Billing)</option>
+                    </select>
+                    <div class="absolute right-6 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                <input type="password" id="password" required class="w-full px-6 py-4 rounded-2xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all bg-gray-50/50" placeholder="••••••••">
+            </div>
+
+            <button type="submit" class="w-full bg-primary hover:bg-[#0891a0] text-white font-bold py-4 rounded-2xl shadow-lg shadow-primary/20 transition-all transform active:scale-[0.98]">
+                Sign In
+            </button>
+        </form>
+    </div>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const role = document.getElementById('role').value;
+            
+            // Simulate login delay
+            const btn = this.querySelector('button');
+            const originalText = btn.innerText;
+            btn.innerText = 'Signing in...';
+            btn.disabled = true;
+
+            setTimeout(() => {
+                if (role === 'reception') {
+                    window.location.href = 'pages/reception.html';
+                } else if (role === 'pharmacist') {
+                    window.location.href = 'pages/pharmacist.html';
+                } else if (role === 'cashier') {
+                    window.location.href = 'pages/billing.html';
+                }
+            }, 800);
+        });
+    </script>
+</body>
+</html>
